@@ -1,18 +1,10 @@
 import re
 from typing import Final, Set
 
-from langchain_gigachat import GigaChat
-from config import AUTH
 from prompts.all_prompts import CLIENT_INTENT_PROMPT, CLASSIFIER_PROMPT, HUMAN_READABLE
 
-llm: GigaChat = GigaChat(
-    credentials=AUTH,
-    verify_ssl_certs=False,
-    scope="GIGACHAT_API_CORP",
-    model="GigaChat-2-Max",
-    profanity_check=False,
-    timeout=999,
-)
+from core.llm import get_llm
+llm = get_llm()
 
 # Допустимые категории классификации
 _ALLOWED_CATEGORIES: Final[Set[str]] = {

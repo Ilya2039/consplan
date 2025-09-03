@@ -23,7 +23,7 @@ from aiogram.types import (
     CallbackQuery,
 )
 
-from config import BOT_TOKEN
+from core.settings import settings
 from handlers.consult_agent import question_about_plan, modify_plan_file, modify_json_file
 from handlers.general_agent import answer_general_question
 from handlers.client_data_agent import answer_about_client_data
@@ -38,7 +38,19 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(message)s",
 )
 
-bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+from aiogram.utils.token import validate_token
+
+token = settings.BOT_TOKEN
+print("BOT_TOKEN preview:", repr(token[:8] + "..." if token else token))  # отладка
+
+if not token:
+    raise RuntimeError("BOT_TOKEN пуст. Проверь .env")
+
+# валидация формата (упадёт раньше, чем Bot(...))
+validate_token(token)
+
+bot = Bot(token=token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+
 dp = Dispatcher(storage=MemoryStorage())
 
 class Form(StatesGroup):

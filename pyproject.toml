@@ -1,0 +1,16 @@
+[project]
+name = "consulting-plan-assistant"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+  "aiogram>=3.4",
+  "pandas>=2.1",
+  "python-docx>=1.0",
+  "langchain-gigachat>=0.1",
+  "pyyaml>=6.0",
+]
+
+[tool.poetry]
+packages = [{ include = "core" }, { include = "handlers" }, { include = "services" }, { include = "utils" }, { include = "prompts" }, { include = "config" }]
+
+[tool.uv]  # если используете uv, секция остаётся пустой или по вашим правилам

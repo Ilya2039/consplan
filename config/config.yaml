@@ -1,0 +1,10 @@
+# config/config.yaml
+GIGACHAT_MODEL: "GigaChat-2-Max"
+GIGACHAT_SCOPE: "GIGACHAT_API_CORP"
+GIGACHAT_VERIFY_SSL: false
+GIGACHAT_TIMEOUT: 999
+
+DATASET_CSV: "data/fake_clients_dataset.csv"
+PRODUCTS_XLSX: "data/all_products.xlsx"
+SCHEMA_PATH: "config/schema_products.yaml"
+LOG_DIR: "logs"

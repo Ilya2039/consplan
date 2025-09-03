@@ -1,37 +1,27 @@
 import io
 import re
 import contextlib
-from pathlib import Path
 from typing import Optional, Tuple
 
 import pandas as pd
-from langchain_gigachat import GigaChat
 
-from config import AUTH
+from core.llm import get_llm
+from core.settings import settings
 from prompts.all_prompts import _PROMPT, _REFINE_PROMPT
 
-# Загрузка списка колонок
-DATASET_PATH: Path = Path("data/fake_clients_dataset.csv")
-with DATASET_PATH.open(encoding="utf-8") as file:
-    ALL_COLUMNS = file.readline().strip().split(",")
+# ──────────────────────────────────────────────────────────────────────────
+# LLM singleton
+# ──────────────────────────────────────────────────────────────────────────
+llm = get_llm()
 
-
-llm: GigaChat = GigaChat(
-    credentials=AUTH,
-    verify_ssl_certs=False,
-    scope="GIGACHAT_API_CORP",
-    model="GigaChat-2-Max",
-    profanity_check=False,
-    timeout=999,
-)
-
+# ──────────────────────────────────────────────────────────────────────────
+# Helpers
+# ──────────────────────────────────────────────────────────────────────────
 _FENCE_RE = re.compile(r"^```(?:python)?\s*|\s*```$", re.IGNORECASE)
 
 
 def _strip_code_fences(code: str) -> str:
-    """
-    Убирает Markdown-кодовые блоки из текста.
-    """
+    """Убирает Markdown-кодовые блоки из текста."""
     if code.strip().startswith("```"):
         return _FENCE_RE.sub("", code.strip())
     return code
@@ -39,8 +29,8 @@ def _strip_code_fences(code: str) -> str:
 
 def _infer_column_types(df: pd.DataFrame) -> list[str]:
     """
-    Определяет тип каждой колонки на основе первых непустых значений (до 5 строк).
-    Возвращает список строк формата: - column_name (тип, подсказка).
+    Определяет тип каждой колонки по первым непустым значениям (до 5 строк).
+    Возвращает строки вида: - column_name (тип, подсказка).
     """
     column_info = []
     for col in df.columns:
@@ -57,19 +47,15 @@ def _infer_column_types(df: pd.DataFrame) -> list[str]:
                 break
             except Exception:
                 continue
-        
         column_info.append(f"- {col} ({inferred_type})")
     return column_info
 
 
 def _exec_user_code(code: str, df: pd.DataFrame, epk_id: str) -> Tuple[Optional[str], Optional[Exception]]:
-    """
-    Выполняет пользовательский код в локальной области.
-    """
+    """Выполняет сгенерированный Python-код и возвращает (stdout|None, error|None)."""
     buffer = io.StringIO()
     globals_scope = {"pd": pd}
     locals_scope = {"df": df, "epk_id": epk_id}
-
     try:
         with contextlib.redirect_stdout(buffer):
             exec(code, globals_scope, locals_scope)
@@ -80,9 +66,7 @@ def _exec_user_code(code: str, df: pd.DataFrame, epk_id: str) -> Tuple[Optional[
 
 
 def _normalize_answer(answer: Optional[str]) -> str:
-    """
-    Нормализует ответ модели (пустые и None-значения заменяются на дефолт).
-    """
+    """Нормализует пустые/служебные значения в «Информация отсутствует»."""
     if not answer:
         return "Информация отсутствует"
     low = answer.strip().lower()
@@ -90,11 +74,28 @@ def _normalize_answer(answer: Optional[str]) -> str:
         return "Информация отсутствует"
     return answer.strip()
 
-def answer_about_client_data(question: str, csv_path: str, epk_id: str, *, max_retries: int = 2) -> str:
+
+# ──────────────────────────────────────────────────────────────────────────
+# Public API
+# ──────────────────────────────────────────────────────────────────────────
+def answer_about_client_data(
+    question: str,
+    csv_path: Optional[str],
+    epk_id: str,
+    *,
+    max_retries: int = 2,
+) -> str:
     """
     Отвечает на вопрос о данных клиента на основе CSV-таблицы.
+    csv_path: можно передать None — тогда возьмём путь из настроек (settings.DATASET_CSV).
     """
-    df = pd.read_csv(csv_path, dtype=str)
+    # читаем CSV только здесь, не на импорте
+    real_csv_path = csv_path or settings.DATASET_CSV
+    try:
+        df = pd.read_csv(real_csv_path, dtype=str)
+    except Exception as e:
+        print(f"[ERROR] ➤ Не удалось прочитать CSV: {real_csv_path}. {type(e).__name__}: {e}")
+        return "Информация отсутствует"
 
     # Логи для отладки
     print(f"[DEBUG] ➤ Используем epk_id: {epk_id}")
@@ -103,7 +104,7 @@ def answer_about_client_data(question: str, csv_path: str, epk_id: str, *, max_r
     except Exception:
         pass
 
-    # Формируем список колонок с типами
+    # Типы колонок → в промпт
     column_info = _infer_column_types(df)
 
     # Первый запрос к модели

@@ -9,20 +9,12 @@ from pathlib import Path
 
 from docx import Document
 from docx.text.paragraph import Paragraph
-from langchain_gigachat import GigaChat
 
 from prompts.all_prompts import CONSULT_PLAN_PROMPT, PATCH_PROMPT
-from config import AUTH
 from utils.logger import log_event, _append
 
-llm: GigaChat = GigaChat(
-    credentials=AUTH,
-    verify_ssl_certs=False,
-    scope="GIGACHAT_API_CORP",
-    model="GigaChat-2-Max",
-    profanity_check=False,
-    timeout=999,
-)
+from core.llm import get_llm
+llm = get_llm()
 
 @log_event("qa")
 def question_about_plan(plan_text: str, question: str) -> str:

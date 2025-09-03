@@ -1,18 +1,9 @@
-from langchain_gigachat import GigaChat
-from config import AUTH
 from utils.logger import log_event
 from prompts.all_prompts import GENERAL_QUESTION_PROMPT
 from typing import Final
 
-llm: Final[GigaChat] = GigaChat(
-    credentials=AUTH,
-    verify_ssl_certs=False,
-    scope="GIGACHAT_API_CORP",
-    model="GigaChat-2-Max",
-    profanity_check=False,
-    timeout=999,
-)
-
+from core.llm import get_llm
+llm = get_llm()
 
 @log_event("general")
 def answer_general_question(question: str) -> str:

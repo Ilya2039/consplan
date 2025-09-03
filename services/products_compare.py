@@ -8,9 +8,7 @@ from typing import List, Dict, Optional
 
 import pandas as pd
 from docx import Document
-from langchain_gigachat import GigaChat
 
-from config import AUTH
 from utils.logger import log_event, _append
 from prompts.all_prompts import (
     EXTRACT_PRODUCTS_PROMPT,
@@ -19,22 +17,23 @@ from prompts.all_prompts import (
     COMPARE_DIFF_PROMPT,
     _MATCH_PROMPT,
     _PRODUCT_INTENT_PROMPT,
-    _ATTR_PROMPT
+    _ATTR_PROMPT,
 )
 
-llm: GigaChat = GigaChat(
-    credentials=AUTH,
-    verify_ssl_certs=False,
-    scope="GIGACHAT_API_CORP",
-    model="GigaChat-2-Max",
-    profanity_check=False,
-)
+from core.llm import get_llm
+from core.settings import settings
+from services.schema_loader import load_product_schema
 
-# Константы колонок Excel
-NAME_COLUMN: str = "НАИМЕНОВАНИЕ ПРОДУКТА ДЛЯ КОНСАЛТ. ПЛАНА"
-DESC_COLUMN: str = "Описание продукта"
-CURATOR_COLUMN: str = "КУРАТОР"
-GROUP_COLUMN: str = "ГРУППА ПРОДУКТОВ"
+llm = get_llm()
+
+# ──────────────────────────────────────────────────────────────────────────
+# Колонки Excel — берём из YAML-схемы (демо/тестовые имена, в проде — из витрин)
+# ──────────────────────────────────────────────────────────────────────────
+_schema = load_product_schema()
+NAME_COLUMN: str = _schema["excel_columns"]["name"]
+DESC_COLUMN: str = _schema["excel_columns"]["description"]
+CURATOR_COLUMN: str = _schema["excel_columns"]["curator"]
+GROUP_COLUMN: str = _schema["excel_columns"]["group"]
 
 SMART_QUOTES = {"«": '"', "»": '"', "“": '"', "”": '"', "‘": '"', "’": '"'}
 
@@ -139,27 +138,20 @@ def _task_text(docx_path: str, task_title: str) -> str:
 
     return "\n".join(lines).strip()
 
+
 @log_event("products")
 def compare_products_in_plan(
     docx_path: str,
     question: str,
-    excel_path: str,
+    excel_path: Optional[str] = None,
     *,
     verbose: bool = False,
 ) -> str:
     """
     Сравнивает продукты из плана или возвращает атрибут продукта на основе вопроса.
-
-    Args:
-        docx_path (str): Путь к DOCX с текстом плана.
-        question (str): Вопрос пользователя.
-        excel_path (str): Путь к Excel с данными продуктов.
-        verbose (bool): Выводить дополнительную отладочную информацию.
-
-    Returns:
-        str: Ответ модели.
     """
-    df = pd.read_excel(excel_path)[[NAME_COLUMN, DESC_COLUMN, CURATOR_COLUMN, GROUP_COLUMN]].set_index(NAME_COLUMN)
+    real_xlsx = excel_path or settings.PRODUCTS_XLSX
+    df = pd.read_excel(real_xlsx)[[NAME_COLUMN, DESC_COLUMN, CURATOR_COLUMN, GROUP_COLUMN]].set_index(NAME_COLUMN)
 
     intent = _product_intent(question, df)
     if intent not in {"attribute", "compare"}:
