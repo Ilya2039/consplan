@@ -10,44 +10,40 @@
 
 Используется: GigaChat (по умолчанию модель GigaChat-2-Max; меняется в config/config.yaml).
 
-Что находится в файлах:
+Структура проекта:
 
-bot.py — главный файл бота. Инициализация Telegram Bot API, FSM-состояния, загрузка файлов, приём сообщений, определение интентов и маршрутизация в нужных агентов. Логирует диалоги и загруженные файлы.
+main.py — точка входа бота: инициализация Aiogram, FSM, загрузка файлов, определение интентов и маршрутизация в инструменты (tools). Логирует диалоги и файлы.
 
-core/settings.py — загрузка конфигурации из .env и config/config.yaml, приоритет окружения, санитайз секретов, dataclass Settings (BOT_TOKEN, GIGACHAT_* и пути).
+core/settings.py — конфиг-лоадер: читает .env + config/config.yaml, даёт settings (BOT_TOKEN, GIGACHAT_*, пути). Санитайзит токены, ENV перекрывает YAML.
 
-core/llm.py — единый синглтон-клиент GigaChat (get_llm/reset_llm), инициализация с параметрами из settings, базовая диагностика ошибок авторизации.
+core/llm.py — единый синглтон GigaChat (get_llm()/reset_llm), инициализация из settings, базовая диагностика 401.
 
-prompts/all_prompts.py — все системные промпты (CONSULT_PLAN_PROMPT, GENERAL_QUESTION_PROMPT, PATCH_PROMPT, _PROMPT, _REFINE_PROMPT, CLASSIFIER_PROMPT и др.).
+prompts/all_prompts.py — все системные промпты (CONSULT_PLAN_PROMPT, GENERAL_QUESTION_PROMPT, PATCH_PROMPT, _PROMPT, _REFINE_PROMPT, CLASSIFIER_PROMPT и т.д.).
 
-handlers/consult_agent.py — агент по содержимому плана: ответы из текста плана (question_about_plan), правки DOCX/JSON (modify_plan_file/modify_json_file), формирование/валидация/применение PATCH к документу, логирование.
+tools/ — «инструменты» (выполняемая логика)
 
-handlers/general_agent.py — общий консультант (answer_general_question) для вопросов вне плана/продуктов.
+tools/plan_consult.py — работа с планом: Q&A по тексту плана, правки DOCX/JSON (формирование/валидация/применение PATCH), сохранение версий и логирование.
+tools/general.py — ответы на общие вопросы (вне плана/витрины/продуктов).
+tools/client_data.py — ответы по витрине клиента (CSV): загрузка df, подсказка типов колонок, генерация и исполнение Python-кода от LLM, нормализация результата.
+tools/products.py — продуктовые вопросы: извлечение названий, сопоставление со списком, ответы по куратору/группе/описанию, сравнение/обоснование выбора. Берёт колонки из схемы.
+tools/file_loader.py — загрузка/парсинг файлов: JSON→строка, DOCX→плоский текст, PDF→текст.
+tools/schema_loader.py — загрузка схемы колонок продуктов из config/schema_products.yaml, фоллбек на встроенный дефолт. Данные в схеме — демо; в проде брать из витрин.
 
-handlers/client_data_agent.py — агент по витрине клиента (CSV): читает датасет, подсказка типов колонок, генерирует и исполняет Python-код от LLM под задачу, нормализует вывод.
+utils/ — утилиты
 
-services/products_compare.py — продуктовые вопросы: извлечение названий, маппинг на Excel-витрину, ответы по куратору/группе/описанию, сравнение/обоснование выбора по тексту задачи в плане.
+utils/intent_classifier.py — классификация интентов (plan_question / modify_plan / product_question / general) + уточнение по компании (plan_info / external_info / none).
+utils/text_cleaner.py — чистка ответов (убирает лишние *, и т.п.).
+utils/logger.py — лёгкий JSON-логгер (@log_event) → складывает события в logs/*.json.
 
-services/file_loader.py — загрузка/парсинг файлов: JSON → строка, DOCX → плоский текст, PDF → извлечение текста.
+прочее
 
-utils/intent_classifier.py — классификатор запросов (plan_question / modify_plan / product_question / general) + уточнение intent’а по компании (plan_info / external_info / none).
+services/docx_converter.py — вспомогалки по DOCX (конвертация в структурированный JSON и обратно).
+config/config.yaml — не-секретные настройки (модель/скоуп/таймаут GigaChat, пути к данным/логам/схеме). Любое поле можно перекрыть переменной окружения.
+config/schema_products.yaml — схема колонок Excel для продуктов (опционально; при отсутствии используется дефолт из кода).
 
-utils/text_cleaner.py — утилиты очистки текста (например, снятие лишних звёздочек/markdown).
-
-utils/logger.py — лёгкий JSON-логгер (decorator @log_event), складывает события в logs/*.json (dialog.json, files.json и т.п.).
-
-config/config.yaml — основной конфиг (модель/скоуп/таймаут GigaChat, пути к датасетам и схемам, директория логов). Можно переопределять через переменные окружения.
-
-.env — секреты и быстрые настройки окружения (BOT_TOKEN, GIGACHAT_AUTH). Без кавычек, формат:
-BOT_TOKEN=123:abcd
-GIGACHAT_AUTH=base64-ключ-гигачата
-
-config/schema_products.yaml — схема по продуктам для сервисов сравнения.
-
-data/fake_clients_dataset.csv — тестовый датасет с синтетическими клиентскими данными (epk_id, субхолдинг, сегменты, выручка и т.д.) — для демонстрации, не прод.
-
-data/all_products.xlsx — перечень продуктов с колонками: название, описание, куратор, группа — для сопоставления и ответов по продуктам.
-
-logs/ — папка для JSON-логов работы бота/агентов.
-
-(Зависимости) pyproject.toml или requirements.txt — список зависимостей проекта.
+data/fake_clients_dataset.csv — тестовая витрина клиентов (epk_id, субхолдинг, сегмент, выручка, …).
+data/all_products.xlsx — тестовый список продуктов с колонками «Название/Описание/Куратор/Группа».
+logs/ — JSON-логи диалогов и операций (dialog.json, files.json, …).
+notebooks/ — Jupyter-ноутбуки для генерации/исследования демо-данных.
+protocols/ — место под A2A-протоколы (схемы запрос/ответ); сейчас пусто.
+requirements.txt / pyproject.toml — зависимости проекта.

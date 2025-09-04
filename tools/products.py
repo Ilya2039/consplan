@@ -22,7 +22,7 @@ from prompts.all_prompts import (
 
 from core.llm import get_llm
 from core.settings import settings
-from services.schema_loader import load_product_schema
+from tools.schema_loader import load_product_schema
 
 llm = get_llm()
 

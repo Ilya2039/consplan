@@ -24,11 +24,11 @@ from aiogram.types import (
 )
 
 from core.settings import settings
-from handlers.consult_agent import question_about_plan, modify_plan_file, modify_json_file
-from handlers.general_agent import answer_general_question
-from handlers.client_data_agent import answer_about_client_data
-from services.products_compare import compare_products_in_plan
-from services.file_loader import load_text_from_file
+from tools.plan_consult import question_about_plan, modify_plan_file, modify_json_file
+from tools.general import answer_general_question
+from tools.client_data import answer_about_client_data
+from tools.products import compare_products_in_plan
+from tools.file_loader import load_text_from_file
 from utils.intent_classifier import classify_question, classify_company_question_intent
 from utils.logger import _append
 from utils.text_cleaner import remove_asterisks
