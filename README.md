@@ -41,6 +41,11 @@ services/docx_converter.py — вспомогалки по DOCX (конверт�
 config/config.yaml — не-секретные настройки (модель/скоуп/таймаут GigaChat, пути к данным/логам/схеме). Любое поле можно перекрыть переменной окружения.
 config/schema_products.yaml — схема колонок Excel для продуктов (опционально; при отсутствии используется дефолт из кода).
 
+.env — секреты окружения:
+BOT_TOKEN=123:abc
+GIGACHAT_AUTH=base64-token
+
+
 data/fake_clients_dataset.csv — тестовая витрина клиентов (epk_id, субхолдинг, сегмент, выручка, …).
 data/all_products.xlsx — тестовый список продуктов с колонками «Название/Описание/Куратор/Группа».
 logs/ — JSON-логи диалогов и операций (dialog.json, files.json, …).
