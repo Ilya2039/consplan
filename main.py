@@ -341,12 +341,22 @@ async def handle_user_message(message: Message, state: FSMContext):
                     except Exception:
                         pass
                 
-                answer = answer_consultation_question(
+                answer_obj = answer_consultation_question(
                     plan_text,
                     build_context(history, text),
                     epk_id=epk_id,
                     csv_path="data/fake_clients_dataset.csv",
+                    excluded_products=data.get("excluded_products", []),
                 )
+                # Извлечём строку ответа и зафиксируем выбранный продукт
+                if isinstance(answer_obj, dict):
+                    answer = answer_obj.get("answer", "")
+                    sel = (answer_obj.get("selected_product") or "").strip()
+                    if sel:
+                        ex = list({*data.get("excluded_products", []), sel})
+                        await state.update_data(excluded_products=ex)
+                else:
+                    answer = str(answer_obj)
                 # Если консультация вернула набор сообщений, отправим по отдельности
                 try:
                     if isinstance(answer, dict) and isinstance(answer.get("messages"), list):
@@ -387,12 +397,21 @@ async def handle_user_message(message: Message, state: FSMContext):
                     alow = answer.strip().lower() if isinstance(answer, str) else ""
                     if (not alow) or ("информац" in alow and "отсутств" in alow) or len(alow) < 5:
                         logging.info("ROUTE -> plan.consultation_fallback")
-                        answer = answer_consultation_question(
+                        answer_obj = answer_consultation_question(
                             plan_text,
                             build_context(history, text),
                             epk_id=None,
                             csv_path=None,
+                            excluded_products=data.get("excluded_products", []),
                         )
+                        if isinstance(answer_obj, dict):
+                            answer = answer_obj.get("answer", "")
+                            sel = (answer_obj.get("selected_product") or "").strip()
+                            if sel:
+                                ex = list({*data.get("excluded_products", []), sel})
+                                await state.update_data(excluded_products=ex)
+                        else:
+                            answer = str(answer_obj)
                 except Exception:
                     pass
                 else:
@@ -478,9 +497,18 @@ async def handle_user_message(message: Message, state: FSMContext):
                     except Exception:
                         sub = "qa"
                     if sub == "consultation":
-                        answer = answer_consultation_question(
-                            plan_text, build_context(history, text), epk_id=None, csv_path=None
+                        answer_obj = answer_consultation_question(
+                            plan_text, build_context(history, text), epk_id=None, csv_path=None,
+                            excluded_products=data.get("excluded_products", [])
                         )
+                        if isinstance(answer_obj, dict):
+                            answer = answer_obj.get("answer", "")
+                            sel = (answer_obj.get("selected_product") or "").strip()
+                            if sel:
+                                ex = list({*data.get("excluded_products", []), sel})
+                                await state.update_data(excluded_products=ex)
+                        else:
+                            answer = str(answer_obj)
                     else:
                         answer = question_about_plan(plan_text, build_context(history, text))
             except Exception:

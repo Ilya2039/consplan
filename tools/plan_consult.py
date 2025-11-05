@@ -316,7 +316,8 @@ def answer_consultation_question(
     question: str,
     epk_id: Optional[str] = None,
     csv_path: Optional[str] = None,
-) -> str:
+    excluded_products: Optional[List[str]] = None,
+) -> dict:
     """
     Отвечает на консультационный вопрос, используя план и данные витрины.
     
@@ -395,6 +396,13 @@ def answer_consultation_question(
         ], df_prod.columns[1] if df_prod.shape[1] > 1 else df_prod.columns[0])
 
         product_names = [str(x).strip() for x in df_prod[name_col].dropna().tolist() if str(x).strip()]
+        # Исключим уже предложенные продукты из сессии
+        try:
+            if excluded_products:
+                ex_set = {str(n).strip().lower() for n in excluded_products if str(n).strip()}
+                product_names = [p for p in product_names if p.lower() not in ex_set]
+        except Exception:
+            pass
         try:
             from utils.logger import log_dialog_line
             log_dialog_line("bot", f"catalog_columns: name='{name_col}', desc='{desc_col}'", context="products/catalog_columns")
@@ -655,4 +663,5 @@ def answer_consultation_question(
         pass
 
     log_gigachat_response(response, context="consultation")
-    return response
+    # Возвращаем и ответ, и выбранный продукт (если был)
+    return {"answer": response, "selected_product": best_product_name if include_product_flag == "yes" and best_product_name else ""}
