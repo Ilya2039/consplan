@@ -1,3 +1,5 @@
+"""Загрузка схемы колонок для Excel-каталога продуктов из YAML с дефолтом."""
+
 # services/schema_loader.py
 import logging
 from typing import Dict

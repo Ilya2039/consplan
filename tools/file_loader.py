@@ -1,3 +1,5 @@
+"""Загрузка текста из файлов JSON/DOCX/PDF в строку для подачи в LLM."""
+
 import json
 import os
 from pathlib import Path

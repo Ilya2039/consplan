@@ -1,6 +1,10 @@
+"""Ответы по витрине клиента: генерируем и исполняем pandas-код под вопрос,
+логируем попытки и нормализуем результат."""
+
 import io
 import re
 import contextlib
+import logging
 from typing import Optional, Tuple
 
 import pandas as pd
@@ -8,17 +12,12 @@ import pandas as pd
 from core.llm import get_llm
 from core.settings import settings
 from prompts.all_prompts import _PROMPT, _REFINE_PROMPT
+from utils.logger import log_gigachat_response
+from utils.logger import log_dialog_line
 
-# ──────────────────────────────────────────────────────────────────────────
-# LLM singleton
-# ──────────────────────────────────────────────────────────────────────────
 llm = get_llm()
 
-# ──────────────────────────────────────────────────────────────────────────
-# Helpers
-# ──────────────────────────────────────────────────────────────────────────
 _FENCE_RE = re.compile(r"^```(?:python)?\s*|\s*```$", re.IGNORECASE)
-
 
 def _strip_code_fences(code: str) -> str:
     """Убирает Markdown-кодовые блоки из текста."""
@@ -75,9 +74,6 @@ def _normalize_answer(answer: Optional[str]) -> str:
     return answer.strip()
 
 
-# ──────────────────────────────────────────────────────────────────────────
-# Public API
-# ──────────────────────────────────────────────────────────────────────────
 def answer_about_client_data(
     question: str,
     csv_path: Optional[str],
@@ -94,13 +90,13 @@ def answer_about_client_data(
     try:
         df = pd.read_csv(real_csv_path, dtype=str)
     except Exception as e:
-        print(f"[ERROR] ➤ Не удалось прочитать CSV: {real_csv_path}. {type(e).__name__}: {e}")
+        logging.exception(f"Не удалось прочитать CSV: {real_csv_path}")
         return "Информация отсутствует"
 
     # Логи для отладки
-    print(f"[DEBUG] ➤ Используем epk_id: {epk_id}")
+    logging.debug(f"epk_id: {epk_id}")
     try:
-        print(f"[DEBUG] ➤ Первые 10 epk_id: {df['epk_id'].unique()[:10]}")
+        logging.debug(f"first epk_id: {df['epk_id'].unique()[:10]}")
     except Exception:
         pass
 
@@ -113,11 +109,25 @@ def answer_about_client_data(
         question=question,
     )
     code = llm.invoke(prompt).content.strip()
+    # Логи в logs.txt: промпт и сгенерированный код
+    try:
+        log_dialog_line("bot", prompt, context="client_data/prompt")
+        log_dialog_line("bot", code, context="client_data/code_gen")
+    except Exception:
+        pass
+    log_gigachat_response(code, context="client_data_code_gen")
     code = _strip_code_fences(code)
 
-    print("===== PYTHON CODE FROM GIGACHAT (try 1) =====")
-    print(code)
-    print("=============================================")
+    logging.info("PROMPT(client_data) prepared; code generated (try 1)")
+    # Терминал: печать промпта и кода (try 1)
+    try:
+        print("===== PROMPT (client_data) =====", flush=True)
+        print(prompt, flush=True)
+        print("===== PYTHON CODE FROM GIGACHAT (try 1) =====", flush=True)
+        print(code, flush=True)
+        print("=============================================", flush=True)
+    except Exception:
+        pass
 
     output, error = _exec_user_code(code, df, epk_id)
 
@@ -126,7 +136,7 @@ def answer_about_client_data(
     while error and attempt < max_retries:
         attempt += 1
         error_text = f"{type(error).__name__}: {error}"
-        print(f"[ERROR] ➤ Ошибка выполнения кода (try {attempt}): {error_text}")
+        logging.warning(f"Ошибка выполнения кода (try {attempt}): {error_text}")
 
         refine_prompt = _REFINE_PROMPT.format(
             bad_code=code,
@@ -134,16 +144,29 @@ def answer_about_client_data(
             question=question
         )
         code = llm.invoke(refine_prompt).content.strip()
+        try:
+            log_dialog_line("bot", code, context="client_data/code_refine")
+        except Exception:
+            pass
+        log_gigachat_response(code, context=f"client_data_code_refine_try{attempt+1}")
         code = _strip_code_fences(code)
 
-        print(f"===== PYTHON CODE FROM GIGACHAT (try {attempt+1}) =====")
-        print(code)
-        print("=======================================================")
+        logging.info("PROMPT(client_data refine) prepared; code regenerated")
+
+        # Терминал: печать refine-промпта и кода
+        try:
+            print("===== PROMPT (client_data refine) =====", flush=True)
+            print(refine_prompt, flush=True)
+            print(f"===== PYTHON CODE FROM GIGACHAT (try {attempt+1}) =====", flush=True)
+            print(code, flush=True)
+            print("=======================================================", flush=True)
+        except Exception:
+            pass
 
         output, error = _exec_user_code(code, df, epk_id)
 
     if error:
-        print(f"[ERROR] ➤ Не удалось выполнить код после {max_retries+1} попыток: {type(error).__name__}: {error}")
+        logging.error(f"Не удалось выполнить код после {max_retries+1} попыток: {type(error).__name__}: {error}")
         return "Информация отсутствует"
 
     return _normalize_answer(output)

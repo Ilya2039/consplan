@@ -1,3 +1,6 @@
+"""Утилиты логирования: JSON-логи, строки диалога в logs/logs.txt,
+декоратор для логов вызовов функций."""
+
 import json
 import os
 import hashlib
@@ -36,6 +39,64 @@ def _append(entry: Dict[str, Any], fname: str) -> None:
 
     with path.open("w", encoding="utf-8") as file:
         json.dump(log_data, file, ensure_ascii=False, indent=2)
+
+
+def log_gigachat_response(response_text: str, context: str = "") -> None:
+    """
+    Логирует ответ от GigaChat в logs/logs.txt.
+    
+    Args:
+        response_text: Текст ответа от GigaChat
+        context: Опциональный контекст (например, "plan_qa", "consultation", "products")
+    """
+    # Фильтруем: в logs.txt пишем только финальные ответы, остальное — игнор
+    allowed = {"final_answer"}
+    if context not in allowed:
+        return
+    log_path = _LOG_DIR / "logs.txt"
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    line = f"[{timestamp}] [final_answer] {response_text}\n"
+    with log_path.open("a", encoding="utf-8") as f:
+        f.write(line)
+
+
+def log_dialog_line(role: str, text: str, context: str = "") -> None:
+    """
+    Логирует строку диалога в logs/logs.txt с указанием роли (user|bot) и контекста.
+    Пишем ТОЛЬКО определённые контексты, остальное игнорируем (для лаконичных логов).
+    """
+    allowed_contexts = {
+        "user_question",
+        "products_prompt",
+        "products_top10_raw",
+        "products_top10",
+        "prompt/products_top5",
+        "products_top5_raw",
+        "products_block5",
+        "decision/products_include",
+        "decision/products_include_flag",
+        "prompt/products_pick_best",
+        "products_best",
+        "products_best_desc",
+        "final/prompt_product_name",
+        "final/prompt_product_desc",
+        "final/prompt_preview",
+        "client_data/prompt",
+        "client_data/code_gen",
+        "client_data/code_refine",
+        "followup_question",
+        "changes/saved",
+        "final_answer",
+    }
+    if context not in allowed_contexts:
+        return
+    log_path = _LOG_DIR / "logs.txt"
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    role_tag = role.strip().lower()
+    prefix = "USER" if role_tag in {"user", "u"} else "BOT"
+    line = f"[{timestamp}] [{prefix}/{context}] {text}\n"
+    with log_path.open("a", encoding="utf-8") as f:
+        f.write(line)
 
 
 def log_event(file_stub: str) -> Callable[[F], F]:

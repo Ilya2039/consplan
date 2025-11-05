@@ -1,3 +1,5 @@
+"""Инициализация клиента GigaChat (ленивый синглтон) с конфигом из settings."""
+
 from __future__ import annotations
 import logging
 from typing import Optional
@@ -23,6 +25,7 @@ def get_llm() -> GigaChat:
             verify_ssl_certs=settings.GIGACHAT_VERIFY_SSL,
             scope=settings.GIGACHAT_SCOPE,
             model=settings.GIGACHAT_MODEL,
+            temperature=settings.GIGACHAT_TEMPERATURE,
             profanity_check=False,
             timeout=settings.GIGACHAT_TIMEOUT,
         )

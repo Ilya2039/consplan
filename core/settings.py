@@ -1,3 +1,9 @@
+"""Загрузка конфигурации из .env и config.yaml. Экспорт объекта settings.
+
+Приоритет: os.environ → .env → YAML. Включает параметры GigaChat, пути
+к данным и настройку температуры модели.
+"""
+
 # core/settings.py
 import os
 import logging
@@ -32,10 +38,11 @@ class Settings:
 
     # GigaChat
     GIGACHAT_AUTH: str = ""     # основной ключ (есть фоллбек на AUTH)
-    GIGACHAT_MODEL: str = "GigaChat-2-Max"
+    GIGACHAT_MODEL: str = "GigaChat-2-Reasoning"
     GIGACHAT_SCOPE: str = "GIGACHAT_API_CORP"
     GIGACHAT_VERIFY_SSL: bool = False
     GIGACHAT_TIMEOUT: int = 999
+    GIGACHAT_TEMPERATURE: float = 0.8
 
     # Paths
     DATASET_CSV: str = "data/fake_clients_dataset.csv"
@@ -95,6 +102,7 @@ def _merge_cfg(yaml_cfg: Dict[str, Any]) -> Dict[str, Any]:
     put("GIGACHAT_SCOPE")
     put("GIGACHAT_VERIFY_SSL", lambda s: str(s).lower() == "true")
     put("GIGACHAT_TIMEOUT", int)
+    put("GIGACHAT_TEMPERATURE", float)
 
     put("DATASET_CSV")
     put("PRODUCTS_XLSX")
@@ -106,6 +114,7 @@ def _merge_cfg(yaml_cfg: Dict[str, Any]) -> Dict[str, Any]:
     cfg.setdefault("GIGACHAT_SCOPE", "GIGACHAT_API_CORP")
     cfg["GIGACHAT_VERIFY_SSL"] = bool(cfg.get("GIGACHAT_VERIFY_SSL", False))
     cfg["GIGACHAT_TIMEOUT"] = int(cfg.get("GIGACHAT_TIMEOUT", 999))
+    cfg["GIGACHAT_TEMPERATURE"] = float(cfg.get("GIGACHAT_TEMPERATURE", 0.8))
     cfg.setdefault("DATASET_CSV", "data/fake_clients_dataset.csv")
     cfg.setdefault("PRODUCTS_XLSX", "data/all_products.xlsx")
     cfg.setdefault("SCHEMA_PATH", "config/schema_products.yaml")
