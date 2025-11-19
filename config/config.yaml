@@ -6,5 +6,4 @@ GIGACHAT_TIMEOUT: 999
 
 DATASET_CSV: "data/fake_clients_dataset.csv"
 PRODUCTS_XLSX: "data/all_products.xlsx"
-SCHEMA_PATH: "config/schema_products.yaml"
 LOG_DIR: "logs"

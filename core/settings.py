@@ -47,7 +47,6 @@ class Settings:
     # Paths
     DATASET_CSV: str = "data/fake_clients_dataset.csv"
     PRODUCTS_XLSX: str = "data/all_products.xlsx"
-    SCHEMA_PATH: str = "config/schema_products.yaml"
     LOG_DIR: str = "logs"
 
 def _read_yaml(path: str) -> Dict[str, Any]:
@@ -106,7 +105,6 @@ def _merge_cfg(yaml_cfg: Dict[str, Any]) -> Dict[str, Any]:
 
     put("DATASET_CSV")
     put("PRODUCTS_XLSX")
-    put("SCHEMA_PATH")
     put("LOG_DIR")
 
     # дефолты
@@ -117,7 +115,6 @@ def _merge_cfg(yaml_cfg: Dict[str, Any]) -> Dict[str, Any]:
     cfg["GIGACHAT_TEMPERATURE"] = float(cfg.get("GIGACHAT_TEMPERATURE", 0.8))
     cfg.setdefault("DATASET_CSV", "data/fake_clients_dataset.csv")
     cfg.setdefault("PRODUCTS_XLSX", "data/all_products.xlsx")
-    cfg.setdefault("SCHEMA_PATH", "config/schema_products.yaml")
     cfg.setdefault("LOG_DIR", "logs")
 
     # финальный санитайз секретов

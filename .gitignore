@@ -1,6 +1,58 @@
-venvai
-data/
-logs/
+# Python bytecode / cache
 __pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.python-version
+.cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Editors / IDE
+.vscode/
+.idea/
+.ropeproject/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Tests / coverage
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# Notebooks metadata
+.ipynb_checkpoints/
+
+# Environment / secrets
 .env
+.env.*
+
+# Logs
+logs/*
+!logs/.gitkeep
+*.log
+
+# Local datasets (kept out of VCS)
+data/*
+!data/.gitkeep
+
+# Local scratch / temp
+tmp/
+*.tmp
+*.swp
+
+# Project-specific
 test.py

@@ -1,15 +1,11 @@
-"""Классификация интентов и промптовая оркестрация (подветка плана и продукт-линк)."""
+"""Классификация интентов и промптовая оркестрация (только промпты, без эвристик)."""
 
-import re
-from typing import Final, Set, Tuple, Literal
+from typing import Final, Set, Literal
 
 from prompts.all_prompts import (
-    CLIENT_INTENT_PROMPT,
     CLASSIFIER_PROMPT,
-    HUMAN_READABLE,
-    PLAN_SUBROUTE_PROMPT,
-    EXTRACT_PRODUCTS_PROMPT,
-    _ATTR_PROMPT,
+    CLIENT_INTENT_PROMPT,
+    PLAN_CONSULTATION_TYPE_PROMPT,
 )
 
 from core.llm import get_llm
@@ -76,38 +72,8 @@ def classify_company_question_intent(question: str) -> str:
 def classify_plan_subroute(question: str) -> Literal["qa", "consultation"]:
     """Подветка для plan_question: qa | consultation (решает LLM)."""
     sub = (
-        llm.invoke(PLAN_SUBROUTE_PROMPT.format(question=question))
+        llm.invoke(PLAN_CONSULTATION_TYPE_PROMPT.format(question=question))
         .content.strip()
         .lower()
     )
     return "consultation" if sub == "consultation" else "qa"
-
-
-def product_attr_gate(question: str) -> bool:
-    """
-    True если вопрос про ОДИН продукт и атрибут curator|describe (решает LLM), иначе False.
-    """
-    raw = llm.invoke(EXTRACT_PRODUCTS_PROMPT.format(question=question)).content.strip()
-    names: list[str] = []
-    try:
-        import json as _json
-        arr = _json.loads(raw)
-        if isinstance(arr, list):
-            names = [str(x).strip() for x in arr if str(x).strip()]
-    except Exception:
-        pass
-    if not names:
-        return False
-    attr = llm.invoke(_ATTR_PROMPT.format(question=question)).content.strip().lower()
-    return attr in {"curator", "describe"}
-
-
-def orchestrate(question: str) -> Tuple[str, str]:
-    """
-    Возвращает (intent, subroute). subroute задан только для plan_question.
-    Всё решается промптами; без эвристик.
-    """
-    intent = classify_question(question)
-    if intent == "plan_question":
-        return intent, classify_plan_subroute(question)
-    return intent, ""
